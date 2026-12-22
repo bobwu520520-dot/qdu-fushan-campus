@@ -1,0 +1,770 @@
+:root {
+  --ink: #f6f1e7;
+  --muted: rgba(246, 241, 231, 0.68);
+  --faint: rgba(246, 241, 231, 0.46);
+  --gold: #d9b46a;
+  --gold-soft: rgba(217, 180, 106, 0.58);
+  --panel: rgba(11, 17, 27, 0.58);
+  --panel-strong: rgba(9, 14, 23, 0.82);
+  --line: rgba(255, 255, 255, 0.12);
+  --font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Hiragino Sans GB", sans-serif;
+  --font-serif: "Songti SC", "STSong", "SimSun", "Noto Serif SC", serif;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0b1220;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: block;
+  outline: none;
+  touch-action: none;
+  cursor: grab;
+}
+
+#scene:active {
+  cursor: grabbing;
+}
+
+#ui-root {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+/* ================================================================== */
+/* 加载层                                                              */
+/* ================================================================== */
+#loader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(ellipse at 50% 38%, rgba(44, 66, 104, 0.55), transparent 58%),
+    radial-gradient(ellipse at 50% 100%, rgba(160, 108, 62, 0.25), transparent 55%),
+    linear-gradient(180deg, #0a1120 0%, #0d1626 55%, #121a27 100%);
+  transition: opacity 0.75s ease, visibility 0.75s ease;
+}
+
+#loader.is-done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.loader-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 24px;
+}
+
+.loader-seal {
+  width: 74px;
+  height: 74px;
+  border-radius: 18px;
+  border: 1px solid var(--gold-soft);
+  background: radial-gradient(circle at 30% 25%, #26364d, #0c1523 75%);
+  color: var(--gold);
+  font-family: var(--font-serif);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), inset 0 0 0 4px rgba(217, 180, 106, 0.08);
+}
+
+.loader-title {
+  margin-top: 22px;
+  font-family: var(--font-serif);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #f8f2e6;
+}
+
+.loader-sub {
+  margin-top: 10px;
+  font-size: 13px;
+  letter-spacing: 0.22em;
+  color: var(--gold);
+}
+
+.loader-bar {
+  margin-top: 26px;
+  width: 230px;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.loader-bar i {
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, rgba(217, 180, 106, 0.2), #e7c47c, rgba(217, 180, 106, 0.2));
+  animation: loaderSlide 1.25s ease-in-out infinite;
+}
+
+@keyframes loaderSlide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+.loader-tip {
+  margin-top: 16px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--faint);
+}
+
+.loader-error {
+  margin-top: 18px;
+  max-width: 420px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 130, 110, 0.4);
+  background: rgba(90, 24, 20, 0.4);
+  color: #ffd9d2;
+  font-size: 13px;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+}
+
+/* ================================================================== */
+/* HUD 容器与品牌                                                      */
+/* ================================================================== */
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hud > * {
+  pointer-events: auto;
+}
+
+.hud.is-hidden > *:not(.hud-restore) {
+  display: none !important;
+}
+
+.brand {
+  position: fixed;
+  top: calc(20px + var(--safe-top));
+  left: calc(22px + var(--safe-left));
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 12px 18px 12px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: linear-gradient(135deg, rgba(11, 18, 30, 0.72), rgba(11, 18, 30, 0.48));
+  backdrop-filter: blur(16px) saturate(1.15);
+  -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  pointer-events: none;
+}
+
+.brand-seal {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border-radius: 12px;
+  border: 1px solid var(--gold-soft);
+  background: radial-gradient(circle at 30% 25%, #293a52, #0b1422 78%);
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 1px;
+  box-shadow: inset 0 0 0 3px rgba(217, 180, 106, 0.08);
+}
+
+.brand-text h1 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  color: #fbf6ec;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+  white-space: nowrap;
+}
+
+.brand-sub {
+  margin: 5px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.brand-cap {
+  margin: 6px 0 0;
+  font-size: 9px;
+  letter-spacing: 0.3em;
+  color: var(--gold-soft);
+  white-space: nowrap;
+}
+
+/* ================================================================== */
+/* 状态胶囊                                                            */
+/* ================================================================== */
+.status-row {
+  position: fixed;
+  top: calc(110px + var(--safe-top));
+  left: calc(24px + var(--safe-left));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  max-width: 420px;
+  pointer-events: none !important;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(10, 16, 26, 0.55);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--ink);
+  font-size: 11.5px;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip-time {
+  border-color: var(--gold-soft);
+  color: #f6e7c9;
+  background: linear-gradient(135deg, rgba(40, 32, 18, 0.6), rgba(10, 16, 26, 0.6));
+}
+
+.chip-quality {
+  color: var(--muted);
+}
+
+/* ================================================================== */
+/* 视角预设栏                                                          */
+/* ================================================================== */
+.preset-bar {
+  position: fixed;
+  left: calc(22px + var(--safe-left));
+  bottom: calc(22px + var(--safe-bottom));
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(10, 16, 26, 0.6);
+  backdrop-filter: blur(16px) saturate(1.15);
+  -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  max-width: calc(100vw - 44px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.preset-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.preset-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0.05em;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px 6px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.22s ease, color 0.22s ease, transform 0.16s ease, box-shadow 0.22s ease;
+}
+
+.preset-idx {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  transition: inherit;
+}
+
+.preset-btn:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.preset-btn:active {
+  transform: scale(0.96);
+}
+
+.preset-btn.is-active {
+  color: #1b150b;
+  font-weight: 600;
+  background: linear-gradient(135deg, #edd08f, #cfa45a);
+  box-shadow: 0 6px 18px rgba(217, 180, 106, 0.32);
+}
+
+.preset-btn.is-active .preset-idx {
+  color: #1b150b;
+  border-color: rgba(27, 21, 11, 0.32);
+}
+
+.preset-btn:focus-visible,
+.hud-restore:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* ================================================================== */
+/* 指南针                                                              */
+/* ================================================================== */
+.compass {
+  position: fixed;
+  right: calc(24px + var(--safe-right));
+  bottom: calc(24px + var(--safe-bottom));
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(10, 16, 26, 0.58);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  pointer-events: none !important;
+}
+
+.compass-dial {
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: transform 0.08s linear;
+}
+
+.compass-n,
+.compass-e,
+.compass-s,
+.compass-w {
+  position: absolute;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--faint);
+  font-weight: 500;
+}
+
+.compass-n {
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.compass-e {
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.compass-s {
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.compass-w {
+  left: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.compass-dial .tick {
+  position: absolute;
+  left: 50%;
+  top: 15px;
+  width: 1px;
+  height: 4px;
+  margin-left: -0.5px;
+  background: rgba(255, 255, 255, 0.26);
+  transform-origin: 0.5px 13px;
+}
+
+.compass-dial .t0 {
+  transform: rotate(45deg);
+}
+.compass-dial .t1 {
+  transform: rotate(90deg);
+}
+.compass-dial .t2 {
+  transform: rotate(135deg);
+}
+.compass-dial .t3 {
+  transform: rotate(180deg);
+}
+.compass-dial .t4 {
+  transform: rotate(225deg);
+}
+.compass-dial .t5 {
+  transform: rotate(270deg);
+}
+.compass-dial .t6 {
+  transform: rotate(315deg);
+}
+.compass-dial .t7 {
+  transform: rotate(0deg);
+}
+
+.compass-needle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-bottom: 17px solid var(--gold);
+  transform: translate(-50%, -100%);
+  filter: drop-shadow(0 0 6px rgba(217, 180, 106, 0.55));
+}
+
+.compass-needle::after {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 17px;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 12px solid rgba(246, 241, 231, 0.55);
+}
+
+/* ================================================================== */
+/* 操作提示 / 恢复按钮                                                  */
+/* ================================================================== */
+.hint {
+  position: fixed;
+  left: 50%;
+  bottom: calc(88px + var(--safe-bottom));
+  transform: translateX(-50%);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: rgba(246, 241, 231, 0.62);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+  white-space: nowrap;
+  pointer-events: none !important;
+}
+
+.hud-restore {
+  display: none;
+  position: fixed;
+  top: calc(18px + var(--safe-top));
+  left: calc(22px + var(--safe-left));
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-soft);
+  background: rgba(10, 16, 26, 0.72);
+  color: #f5e6c8;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+}
+
+.hud.is-hidden .hud-restore {
+  display: inline-flex;
+}
+
+/* ================================================================== */
+/* lil-gui 主题                                                        */
+/* ================================================================== */
+.gui-host {
+  position: fixed;
+  top: calc(20px + var(--safe-top));
+  right: calc(20px + var(--safe-right));
+  z-index: 30;
+  pointer-events: auto;
+}
+
+.gui-host .lil-gui {
+  --background-color: rgba(11, 17, 28, 0.72);
+  --title-background-color: rgba(8, 13, 22, 0.9);
+  --widget-color: rgba(255, 255, 255, 0.09);
+  --hover-color: rgba(255, 255, 255, 0.16);
+  --focus-color: rgba(217, 180, 106, 0.3);
+  --number-color: #e9c98b;
+  --string-color: #e9c98b;
+  --text-color: #f3eee4;
+  --title-text-color: #f7f1e6;
+  --font-family: var(--font-sans);
+  --font-size: 12px;
+  --input-font-size: 12px;
+  --padding: 6px;
+  --spacing: 7px;
+  --widget-height: 24px;
+  --name-width: 42%;
+  --widget-border-radius: 6px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(18px) saturate(1.15);
+  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+}
+
+.gui-host .lil-gui.lil-closed {
+  width: auto;
+  min-width: 128px;
+}
+
+.gui-host .lil-gui.lil-closed > .lil-title {
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
+.gui-host .lil-gui.lil-root > .lil-title {
+  font-family: var(--font-serif);
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  padding: 9px 10px;
+}
+
+.gui-host .lil-gui .lil-gui > .lil-title {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.gui-host .lil-gui button {
+  color: #f3eee4;
+}
+
+.gui-host .lil-gui .lil-controller.lil-function button {
+  text-align: center;
+  background: rgba(217, 180, 106, 0.14);
+  border: 1px solid rgba(217, 180, 106, 0.28);
+  color: #f3dfb7;
+  letter-spacing: 0.04em;
+  transition: background 0.2s ease, transform 0.15s ease;
+}
+
+.gui-host .lil-gui .lil-controller.lil-function button:hover {
+  background: rgba(217, 180, 106, 0.26);
+}
+
+.gui-host .lil-gui .lil-controller.lil-function button:active {
+  transform: scale(0.985);
+}
+
+.gui-host .lil-gui .lil-controller.lil-disabled .lil-name {
+  opacity: 0.72;
+}
+
+.gui-host .lil-gui .lil-controller.lil-disabled input {
+  color: #e9c98b;
+  opacity: 0.95;
+}
+
+.gui-host .lil-gui .lil-controller.lil-option select {
+  color: #f3eee4;
+}
+
+/* ================================================================== */
+/* 响应式                                                              */
+/* ================================================================== */
+@media (max-width: 1320px) {
+  .hint {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .brand {
+    top: calc(12px + var(--safe-top));
+    left: calc(12px + var(--safe-left));
+    padding: 9px 13px 9px 9px;
+    gap: 10px;
+    border-radius: 14px;
+  }
+  .brand-seal {
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  .brand-text h1 {
+    font-size: 16.5px;
+    letter-spacing: 0.07em;
+  }
+  .brand-sub {
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    margin-top: 3px;
+  }
+  .brand-cap {
+    display: none;
+  }
+  .status-row {
+    top: calc(82px + var(--safe-top));
+    left: calc(12px + var(--safe-left));
+    gap: 5px;
+    max-width: calc(100vw - 24px);
+  }
+  .chip {
+    padding: 5px 10px;
+    font-size: 10.5px;
+  }
+  .preset-bar {
+    left: calc(10px + var(--safe-left));
+    right: calc(10px + var(--safe-right));
+    bottom: calc(10px + var(--safe-bottom));
+    max-width: none;
+    border-radius: 16px;
+    padding: 5px;
+    gap: 3px;
+  }
+  .preset-btn {
+    font-size: 11.5px;
+    padding: 6px 10px 6px 6px;
+    gap: 5px;
+  }
+  .preset-idx {
+    width: 18px;
+    height: 18px;
+    font-size: 9px;
+  }
+  .compass {
+    width: 52px;
+    height: 52px;
+    right: calc(12px + var(--safe-right));
+    bottom: calc(68px + var(--safe-bottom));
+  }
+  .compass-dial .tick {
+    display: none;
+  }
+  .compass-n,
+  .compass-e,
+  .compass-s,
+  .compass-w {
+    font-size: 8px;
+  }
+  .compass-n {
+    top: 3px;
+  }
+  .compass-s {
+    bottom: 3px;
+  }
+  .compass-needle {
+    border-bottom-width: 14px;
+  }
+  .compass-needle::after {
+    top: 14px;
+    border-top-width: 10px;
+  }
+  .gui-host {
+    top: calc(118px + var(--safe-top));
+    right: calc(10px + var(--safe-right));
+  }
+  .gui-host .lil-gui {
+    --width: 248px;
+    --font-size: 11.5px;
+    --input-font-size: 11.5px;
+    --name-width: 46%;
+    max-width: calc(100vw - 20px);
+  }
+  .loader-title {
+    font-size: 24px;
+  }
+  .loader-seal {
+    width: 62px;
+    height: 62px;
+    font-size: 22px;
+  }
+}
+
+@media (max-width: 520px) {
+  .brand-sub {
+    display: none;
+  }
+  .brand-text h1 {
+    font-size: 15.5px;
+  }
+  .status-row {
+    top: calc(70px + var(--safe-top));
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .brand-sub,
+  .brand-cap,
+  .status-row {
+    display: none;
+  }
+  .compass {
+    bottom: calc(14px + var(--safe-bottom));
+    right: calc(86px + var(--safe-right));
+  }
+  .gui-host {
+    top: calc(8px + var(--safe-top));
+  }
+}
