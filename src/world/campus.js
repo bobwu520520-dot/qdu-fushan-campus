@@ -46,6 +46,66 @@ function hipRoofGeo(w, d, h, overhang = 0.9) {
 }
 
 /* ------------------------------------------------------------------ */
+/* 细节辅助：楼名牌 / 无障碍坡道 / 落水管 / 空调外机                       */
+/* ------------------------------------------------------------------ */
+
+/** 楼名牌（图集 UV 映射到小平面，朝南 +Z） */
+function plaquePlane(x, y, z, w, h, uv) {
+  if (!uv) return null;
+  const g = new THREE.PlaneGeometry(w, h);
+  const a = g.attributes.uv;
+  a.setXY(0, uv.u0, uv.vBottom);
+  a.setXY(1, uv.u1, uv.vBottom);
+  a.setXY(2, uv.u0, uv.vTop);
+  a.setXY(3, uv.u1, uv.vTop);
+  a.needsUpdate = true;
+  g.translate(x, y, z);
+  return g;
+}
+
+/** 无障碍坡道：三棱柱坡体（北高南低）+ 两侧不锈钢扶手与立柱 */
+function addRamp(P, xCenter, w, zHigh, yHigh, zLow, yLow) {
+  const dz = zLow - zHigh;
+  const dy = yHigh - yLow;
+  const len = Math.hypot(dz, dy);
+  const slope = Math.atan2(dy, dz);
+  const shape = new THREE.Shape();
+  shape.moveTo(-zHigh, yHigh);
+  shape.lineTo(-zHigh, 0);
+  shape.lineTo(-zLow, 0);
+  shape.closePath();
+  const body = new THREE.ExtrudeGeometry(shape, { depth: w, steps: 1, bevelEnabled: false });
+  body.rotateY(Math.PI / 2);
+  body.translate(xCenter - w / 2, 0, 0);
+  P.stoneWarm.push(body);
+  for (const side of [-1, 1]) {
+    const rx = xCenter + side * (w / 2 - 0.09);
+    const rail = new THREE.CylinderGeometry(0.035, 0.035, len + 0.16, 8);
+    rail.rotateX(slope - Math.PI / 2);
+    rail.translate(rx, (yHigh + yLow) / 2 + 0.92, (zHigh + zLow) / 2);
+    P.gymRibParts.push(rail);
+    for (const t of [0.05, 0.5, 0.95]) {
+      const pz = zHigh + dz * t;
+      const py = yHigh - dy * t;
+      const post = new THREE.CylinderGeometry(0.03, 0.03, 0.95, 8);
+      post.translate(rx, py + 0.475, pz);
+      P.gymRibParts.push(post);
+    }
+  }
+}
+
+/** 立面落水管（深色金属细管） */
+function addDownpipe(P, x, z, y0, y1) {
+  P.metalParts.push(boxGeo(0.15, y1 - y0, 0.15, 1, 1).translate(x, (y0 + y1) / 2, z));
+}
+
+/** 空调外机（浅灰白箱体 + 深色百叶） */
+function addAcUnit(P, x, y, z) {
+  P.acParts.push(boxGeo(0.86, 0.58, 0.36, 1, 1).translate(x, y, z));
+  P.metalParts.push(boxGeo(0.7, 0.42, 0.04, 1, 1).translate(x, y, z + 0.2));
+}
+
+/* ------------------------------------------------------------------ */
 /* 办公楼 / 国际学术交流中心：退台 + 红瓦四坡顶 + 中央塔楼 + 大台阶       */
 /* ------------------------------------------------------------------ */
 function buildOfficeBlock(b, P) {
@@ -110,6 +170,37 @@ function buildOfficeBlock(b, P) {
   // 屋面设备
   P.roofMetal.push(boxGeo(3.0, 1.1, 2.2, 2, 2).translate(b.x - w2 * 0.3, wallH + 0.4 + 0.55, z2 + d2 * 0.18));
   P.roofMetal.push(boxGeo(2.6, 1.0, 2.0, 2, 2).translate(b.x + w2 * 0.3, wallH + 0.4 + 0.5, z2 - d2 * 0.1));
+
+  // 层间线脚（每层一道）
+  for (let f = 1; f < b.floors - 1; f++) {
+    P.stoneLight.push(boxGeo(b.w + 0.22, 0.16, b.d + 0.22, 3, 3).translate(b.x, f * 3.8, b.z));
+  }
+  // 转角壁柱
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      P.stoneLight.push(
+        boxGeo(0.8, wallH, 0.8, 3, 3).translate(b.x + sx * (b.w / 2 - 0.3), wallH / 2, b.z + sz * (b.d / 2 - 0.3))
+      );
+    }
+  }
+  // 落水管
+  for (const sx of [-1, 1]) {
+    addDownpipe(P, b.x + sx * (b.w / 2 - 1.3), frontZ + 0.09, 0.9, wallH);
+    addDownpipe(P, b.x + sx * (b.w / 2 - 1.3), b.z - b.d / 2 - 0.09, 0.9, wallH);
+  }
+  // 空调外机（入口两侧立面，错落布置）
+  const acSeed = mulberry32(Math.round((b.x + 800) * 11 + (b.z + 800) * 5));
+  for (let f = 0; f < b.floors - 2; f++) {
+    for (const sx of [-1, 1]) {
+      if (range(acSeed, 0, 1) > 0.55) continue;
+      const ax = b.x + sx * range(acSeed, cw * 0.75 + 2.2, b.w * 0.42);
+      addAcUnit(P, ax, f * 3.8 + 0.36, frontZ + 0.2);
+    }
+  }
+  // 楼名牌（门厅雨棚上方）
+  P.plaqueParts.push(plaquePlane(b.x, 5.55, frontZ + 0.1, 4.2, 1.35, P.plaqueUv));
+  // 无障碍坡道（大台阶东侧）
+  addRamp(P, b.x + b.w * 0.36 + 1.35, 1.4, frontZ + 1.0, 0.66, frontZ + 6.0, 0.02);
 }
 
 /* ------------------------------------------------------------------ */
@@ -160,6 +251,28 @@ function buildGlassHall(b, P) {
   // 屋面设备
   P.roofMetal.push(boxGeo(5.0, 1.6, 3.2, 2, 2).translate(b.x - 8, wallH + 0.55 + 0.8, b.z - 3));
   P.roofMetal.push(boxGeo(3.6, 1.2, 2.6, 2, 2).translate(b.x + 9, wallH + 0.55 + 0.6, b.z + 2));
+  // 层间线脚
+  for (let f = 1; f < b.floors; f++) {
+    P.stoneLight.push(boxGeo(b.w + 0.2, 0.16, b.d + 0.2, 3, 3).translate(b.x, f * 3.8, b.z));
+  }
+  // 转角壁柱
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      P.stoneLight.push(
+        boxGeo(0.85, wallH, 0.85, 3, 3).translate(b.x + sx * (b.w / 2 - 0.32), wallH / 2, b.z + sz * (b.d / 2 - 0.32))
+      );
+    }
+  }
+  // 落水管
+  for (const sx of [-1, 1]) {
+    addDownpipe(P, b.x + sx * (b.w / 2 - 1.4), frontZ + 0.09, 0.9, wallH);
+    addDownpipe(P, b.x + sx * (b.w / 2 - 1.4), b.z - b.d / 2 - 0.09, 0.9, wallH);
+  }
+  // 楼名牌（幕墙西侧石墙凹槽内）
+  const plaqueOff = gw / 2 + margin * 0.53;
+  P.plaqueParts.push(plaquePlane(b.x - plaqueOff, 5.1, frontZ + 0.04, 1.25, 0.66, P.plaqueUv));
+  // 无障碍坡道（入口台阶东侧）
+  addRamp(P, b.x + gw * 0.23 + 1.25, 1.4, frontZ + 0.9, 0.6, frontZ + 5.4, 0.02);
 }
 
 /* ------------------------------------------------------------------ */
@@ -217,12 +330,25 @@ function buildGym(b, P) {
       P.glassParts.push(boxGeo(0.12, 5.4, 2.2, 1, 1).translate(b.x + side * (b.w / 2 + 0.05), 6.2, b.z + k * b.d * 0.16));
     }
   }
+  // 层间线脚
+  for (const fy of [4.4, 8.0]) {
+    P.stoneLight.push(boxGeo(b.w + 0.22, 0.18, b.d + 0.22, 3, 3).translate(b.x, fy, b.z));
+  }
+  // 落水管（四角）
+  for (const sx of [-1, 1]) {
+    addDownpipe(P, b.x + sx * (b.w / 2 - 1.2), frontZ + 0.09, 0.9, wallH);
+    addDownpipe(P, b.x + sx * (b.w / 2 - 1.2), b.z - b.d / 2 - 0.09, 0.9, wallH);
+  }
+  // 楼名牌（门厅雨棚上方）
+  P.plaqueParts.push(plaquePlane(b.x, 6.25, frontZ + 0.1, 3.9, 1.25, P.plaqueUv));
+  // 无障碍坡道（门厅台阶东侧）
+  addRamp(P, b.x + gw / 2 + 2.0 + 1.3, 1.4, frontZ + 1.0, 0.6, frontZ + 5.8, 0.02);
 }
 
 /* ------------------------------------------------------------------ */
 /* 姜黄色教学楼群                                                      */
 /* ------------------------------------------------------------------ */
-function buildTeachingBuildings(config, mats, quality) {
+function buildTeachingBuildings(config, mats, quality, plaqueUvs = []) {
   const facadeParts = { ochre: [], cream: [], gray: [] };
   const stoneLight = [];
   const stoneWarm = [];
@@ -235,6 +361,8 @@ function buildTeachingBuildings(config, mats, quality) {
   const gymRibParts = [];
   const hedgeParts = [];
   const metalParts = [];
+  const plaqueParts = [];
+  const acParts = [];
   const special = {
     facadeParts,
     stoneLight,
@@ -247,21 +375,25 @@ function buildTeachingBuildings(config, mats, quality) {
     barrelParts,
     gymRibParts,
     hedgeParts,
-    metalParts
+    metalParts,
+    plaqueParts,
+    acParts,
+    plaqueUv: null
   };
 
-  for (const b of config.layout.buildings) {
+  config.layout.buildings.forEach((b, bIdx) => {
+    special.plaqueUv = plaqueUvs[bIdx] || null;
     if (b.style === 'office') {
       buildOfficeBlock(b, special);
-      continue;
+      return;
     }
     if (b.style === 'glass') {
       buildGlassHall(b, special);
-      continue;
+      return;
     }
     if (b.style === 'gym') {
       buildGym(b, special);
-      continue;
+      return;
     }
     const wallH = b.floors * 3.8;
     // 主体：立面贴图按 16m（4 开间）× 7.6m（2 层）平铺
@@ -292,8 +424,9 @@ function buildTeachingBuildings(config, mats, quality) {
 
     // 南立面入口雨棚 + 门厅玻璃
     const frontZ = b.z + b.d / 2;
+    const backZ = b.z - b.d / 2;
+    const cw = Math.min(10, b.w * 0.24);
     if (b.z > -100) {
-      const cw = Math.min(10, b.w * 0.24);
       stoneLight.push(boxGeo(cw, 0.36, 3.0, 3, 3).translate(b.x, 3.9, frontZ + 1.45));
       stoneWarm.push(boxGeo(cw + 0.2, 0.16, 3.2, 3, 3).translate(b.x, 4.16, frontZ + 1.45));
       glassParts.push(boxGeo(cw * 0.8, 3.2, 0.12, 1, 1).translate(b.x, 1.75, frontZ + 0.06));
@@ -310,7 +443,48 @@ function buildTeachingBuildings(config, mats, quality) {
       stoneLight.push(boxGeo(0.3, wallH, 1.0, 2, 2).translate(sx, wallH / 2, b.z - b.d * 0.28));
       stoneLight.push(boxGeo(0.3, wallH, 1.0, 2, 2).translate(sx, wallH / 2, b.z + b.d * 0.28));
     }
-  }
+
+    // 层间线脚（每层一道，强化楼层水平划分）
+    for (let f = 1; f < b.floors; f++) {
+      stoneLight.push(boxGeo(b.w + 0.26, 0.16, b.d + 0.26, 3, 3).translate(b.x, f * 3.8, b.z));
+    }
+    // 转角壁柱
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        stoneLight.push(
+          boxGeo(0.75, wallH, 0.75, 3, 3).translate(b.x + sx * (b.w / 2 - 0.28), wallH / 2, b.z + sz * (b.d / 2 - 0.28))
+        );
+      }
+    }
+    // 正背立面壁柱（每 8m 一道，避开入口与楼名牌）
+    for (let px = b.x - b.w / 2 + 4; px < b.x + b.w / 2 - 2; px += 8) {
+      if (Math.abs(px - b.x) < 3.0) continue;
+      stoneLight.push(boxGeo(0.5, wallH - 0.85, 0.24, 2, 2).translate(px, 0.85 + (wallH - 0.85) / 2, frontZ + 0.12));
+      stoneLight.push(boxGeo(0.5, wallH - 0.85, 0.24, 2, 2).translate(px, 0.85 + (wallH - 0.85) / 2, backZ - 0.12));
+    }
+    // 落水管
+    for (const sx of [-1, 1]) {
+      addDownpipe(special, b.x + sx * (b.w / 2 - 1.2), frontZ + 0.09, 0.9, wallH);
+      addDownpipe(special, b.x + sx * (b.w / 2 - 1.2), backZ - 0.09, 0.9, wallH);
+    }
+    // 空调外机（各层错落布置在窗间墙上）
+    const acSeed = mulberry32(Math.round((b.x + 900) * 17 + (b.z + 900) * 3));
+    for (let f = 0; f < b.floors; f++) {
+      const n = f === 0 ? 1 : 2;
+      for (let k = 0; k < n; k++) {
+        if (range(acSeed, 0, 1) > 0.62) continue;
+        const ax = b.x + range(acSeed, -b.w * 0.4, b.w * 0.4);
+        if (Math.abs(ax - b.x) < cw * 0.6 + 1.3) continue;
+        addAcUnit(special, ax, f * 3.8 + 0.36, frontZ + 0.2);
+      }
+    }
+    if (b.z > -100) {
+      // 楼名牌（门厅雨棚上方）
+      plaqueParts.push(plaquePlane(b.x, 4.92, frontZ + 0.1, 3.3, 1.05, special.plaqueUv));
+      // 无障碍坡道（入口台阶东侧）
+      addRamp(special, b.x + (cw + 2.2) / 2 + 1.55, 1.35, frontZ + 0.9, 0.44, frontZ + 4.8, 0.02);
+    }
+  });
 
   return {
     facadeParts,
@@ -324,7 +498,9 @@ function buildTeachingBuildings(config, mats, quality) {
     barrelParts,
     gymRibParts,
     hedgeParts,
-    metalParts
+    metalParts,
+    plaqueParts,
+    acParts
   };
 }
 
@@ -752,7 +928,7 @@ export function buildCampus({ scene, config, mats, textures, quality }) {
   group.name = 'campus-surroundings';
 
   /* ---------- 教学楼 ---------- */
-  const tb = buildTeachingBuildings(config, mats, quality);
+  const tb = buildTeachingBuildings(config, mats, quality, textures.plaques ? textures.plaques.uvs : []);
   addMerged(group, tb.facadeParts.ochre, mats.facades.ochre, { name: 'teaching-ochre' });
   addMerged(group, tb.facadeParts.cream, mats.facades.cream, { name: 'teaching-cream' });
   addMerged(group, tb.facadeParts.gray, mats.facades.gray, { name: 'teaching-gray' });
@@ -767,6 +943,8 @@ export function buildCampus({ scene, config, mats, textures, quality }) {
   addMerged(group, tb.gymRibParts, mats.metalLight, { name: 'gym-roof-ribs' });
   addMerged(group, tb.hedgeParts, mats.hedge, { name: 'campus-hedges' });
   addMerged(group, tb.metalParts, mats.metalDark, { name: 'teaching-mullions', cast: false });
+  addMerged(group, tb.acParts, mats.acUnit, { name: 'teaching-ac-units', cast: true, receive: true });
+  addMerged(group, tb.plaqueParts, mats.plaque, { name: 'building-plaques', cast: false, receive: true });
 
   /* ---------- 钟楼 ---------- */
   const clockTower = buildClockTower(config, mats);

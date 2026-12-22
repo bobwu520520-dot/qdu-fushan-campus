@@ -8,7 +8,7 @@ dist/
 _ref_map/
 
 # 过程性检查截图（仅保留 shots/preview-*.png）
-shots/chk-*.png
+shots/chk*.png
 
 # 系统文件
 .DS_Store

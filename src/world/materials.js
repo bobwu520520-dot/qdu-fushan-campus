@@ -272,6 +272,27 @@ export function createMaterials(config, T) {
   mats.asphalt = std({ map: T.asphalt, roughness: 0.96, metalness: 0.0 });
   mats.grass = std({ map: T.grass, roughness: 1.0, metalness: 0.0 });
   mats.lawn = std({ map: T.lawn, roughness: 0.98, metalness: 0.0, envMapIntensity: 0.06 });
+  // 道路标线（白 / 黄，略微抬升并用 polygonOffset 防止与沥青面闪烁）
+  mats.roadWhite = std({
+    color: '#e9e5d8',
+    roughness: 0.7,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2
+  });
+  mats.roadYellow = std({
+    color: '#d7ae45',
+    roughness: 0.7,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2
+  });
+  // 空调外机（浅灰白烤漆）
+  mats.acUnit = std({ color: '#d9d9d1', roughness: 0.58, metalness: 0.22 });
+  // 楼名牌图集
+  mats.plaque = std({ map: T.plaques.map, roughness: 0.42, metalness: 0.15, envMapIntensity: 0.7 });
 
   /* ---- 石材 ---- */
   mats.stoneBeige = std({ map: T.stoneBeige, roughness: 0.8, metalness: 0.0, envMapIntensity: 0.3 });

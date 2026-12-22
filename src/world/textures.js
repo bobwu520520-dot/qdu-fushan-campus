@@ -1486,6 +1486,63 @@ function makeOuterCanvas(size = 1024) {
 }
 
 /* ================================================================== */
+/* 楼名牌图集（深色花岗岩 + 金色文字，4 列 × 8 行，每格 256×128）        */
+/* ================================================================== */
+function makePlaqueAtlas(entries, anisotropy) {
+  const cols = 4;
+  const rows = 8;
+  const cw = 256;
+  const ch = 128;
+  const { canvas, ctx } = createCanvas(cols * cw, rows * ch);
+  const fontFamily = '"Microsoft YaHei","PingFang SC","Noto Sans SC","Source Han Sans SC",sans-serif';
+  entries.forEach((e, i) => {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const x = col * cw;
+    const y = row * ch;
+    const g = ctx.createLinearGradient(x, y, x, y + ch);
+    g.addColorStop(0, '#3c3b3e');
+    g.addColorStop(0.5, '#2f2e32');
+    g.addColorStop(1, '#252428');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, cw, ch);
+    const rand = mulberry32(900 + i);
+    for (let k = 0; k < 300; k++) {
+      ctx.globalAlpha = range(rand, 0.04, 0.13);
+      ctx.fillStyle = pick(rand, ['#5c5a5e', '#1c1b1e', '#6d6a63', '#444248']);
+      ctx.fillRect(x + range(rand, 0, cw), y + range(rand, 0, ch), range(rand, 1, 3), range(rand, 1, 2.2));
+    }
+    ctx.globalAlpha = 1;
+    // 金色内边框
+    ctx.strokeStyle = 'rgba(201,163,90,0.78)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x + 7, y + 7, cw - 14, ch - 14);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#e2c685';
+    ctx.font = `500 19px ${fontFamily}`;
+    ctx.fillText('青 岛 大 学', x + cw / 2, y + 26);
+    const name = e.name || '';
+    const fs = Math.max(24, Math.min(50, Math.floor(206 / Math.max(1, name.length))));
+    ctx.fillStyle = '#f4e8c8';
+    ctx.font = `700 ${fs}px ${fontFamily}`;
+    ctx.fillText(name, x + cw / 2, y + (e.tag ? 68 : 78));
+    if (e.tag) {
+      ctx.fillStyle = 'rgba(214,190,138,0.92)';
+      ctx.font = `400 18px ${fontFamily}`;
+      ctx.fillText(e.tag, x + cw / 2, y + 104);
+    }
+  });
+  const map = toTexture(canvas, { repeat: false, anisotropy });
+  const uvs = entries.map((e, i) => {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    return { u0: col / cols, u1: (col + 1) / cols, vTop: 1 - row / rows, vBottom: 1 - (row + 1) / rows };
+  });
+  return { map, uvs };
+}
+
+/* ================================================================== */
 /* 统一创建入口                                                        */
 /* ================================================================== */
 
@@ -1547,6 +1604,10 @@ export function createTextures(renderer, config, quality) {
   T.emblem = makeEmblemTexture(aniso);
   T.librarySign = makeLibrarySignTexture(config.layout.library.building.sign.text, aniso);
   T.libraryMotto = makeMottoTexture(config.layout.library.building.motto.text, aniso);
+  T.plaques = makePlaqueAtlas(
+    config.layout.buildings.map((b) => ({ name: b.name, tag: b.tag || '' })),
+    aniso
+  );
   T.clock = makeClockTexture(aniso);
   T.flag = makeFlagTexture(aniso);
   T.glow = makeGlowTexture(aniso);

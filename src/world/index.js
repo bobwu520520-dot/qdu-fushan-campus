@@ -1,4 +1,5 @@
 import { buildTerrain } from './terrain.js';
+import { buildStreets } from './streets.js';
 import { buildGate } from './gate.js';
 import { buildPlaza } from './plaza.js';
 import { buildLibrary } from './library.js';
@@ -12,6 +13,7 @@ import { buildLabels } from './labels.js';
  */
 export function buildWorld({ scene, config, mats, textures, quality }) {
   const terrain = buildTerrain({ scene, config, mats });
+  const streets = buildStreets({ scene, config, mats });
   const gate = buildGate({ scene, config, mats });
   const plaza = buildPlaza({ scene, config, mats, quality });
   const library = buildLibrary({ scene, config, mats });
@@ -37,6 +39,7 @@ export function buildWorld({ scene, config, mats, textures, quality }) {
 
   return {
     terrain,
+    streets,
     gate,
     plaza,
     library,

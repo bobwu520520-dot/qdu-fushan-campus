@@ -77,7 +77,9 @@ export function buildTrees({ scene, config, mats, quality }) {
     addRect(side > 0 ? 7.0 : -20.4, 113, side > 0 ? 20.4 : -7.0, 156);
   }
   for (const r of L.roads) {
-    addRect(r.x0 - 2.2, r.z0 - 2.2, r.x1 + 2.2, r.z1 + 2.2);
+    // 校园道路：避让范围覆盖 路缘石 + 人行道 + 草坡路肩；城市道路保持原有较窄避让（保留行道树列）
+    const m = r.style === 'campus' ? 4.9 : 2.2;
+    addRect(r.x0 - m, r.z0 - m, r.x1 + m, r.z1 + m);
   }
 
   const loop = L.plaza.loopRoad;
@@ -95,6 +97,11 @@ export function buildTrees({ scene, config, mats, quality }) {
     }
     // 水池
     const e = ((x - pond.x) / (pond.rx + 2.2)) ** 2 + ((z - pond.z) / (pond.rz + 2.2)) ** 2;
+    // 草坡土丘（避免树木长在坡顶或半坡）
+    for (const b of L.berms || []) {
+      const d = ((x - b.cx) / (b.rx + 1.6)) ** 2 + ((z - b.cz) / (b.rz + 1.6)) ** 2;
+      if (d < 1) return true;
+    }
     if (type === 'willow') {
       if (allowWillowBank) {
         return !(e > 1.06 && e < 1.62);
